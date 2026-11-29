@@ -1,1 +1,10 @@
-{"name": "caro-online", "version": "1.2.0", "scripts": {"start": "node server.js"}, "engines": {"node": ">=18"}}
+{
+  "name": "caro-online",
+  "version": "1.4.0",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
