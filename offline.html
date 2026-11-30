@@ -18,6 +18,8 @@ main{max-width:1050px}h1{margin-bottom:2px}.credit{text-align:center;color:#6474
 @media(min-width:1000px){main{width:100%;max-width:none;padding:8px 16px}h1{font-size:25px;margin:2px 0}.credit{margin-bottom:4px}section{margin:6px 0;padding:10px}#game{min-width:0}#wrap{max-height:none;height:var(--board-view,70dvh)}.zoom{margin:5px 0}#board button{font-weight:800}}
 
 @media(min-width:1000px){main{display:grid;grid-template-columns:minmax(220px,17vw) minmax(0,1fr);column-gap:12px;align-items:start}main>h1,main>.credit{grid-column:1/-1}main>#setup{position:sticky;top:8px;grid-column:1;min-width:0}main>#game{grid-column:2;min-width:0}main:not(:has(#game:not([hidden]))){display:block}main:not(:has(#game:not([hidden])))>#setup{max-width:720px;margin:10px auto;position:static}main:has(#game:not([hidden])) .aiSetup{grid-template-columns:1fr}.aiTools{flex-direction:column;align-items:stretch}#new{width:100%}#result:empty{display:none}#result{margin:4px 0}}
+@media(min-width:1000px){#game #again{margin-top:4px;padding:6px 12px}#game #result{margin:3px 0}}
+#wrap{background:#f3f5fa;border-color:transparent;scrollbar-gutter:auto}#board{flex-shrink:0}#board button{font-size:calc(var(--cell,22px)*.78)}@media(min-width:760px) and (orientation:landscape){#wrap{height:var(--board-view,65dvh);max-height:none}.zoom{margin:3px 0}.gesturehint{margin:1px 0 2px}main{padding-top:4px;padding-bottom:4px}section{margin:4px 0;padding:8px}}
 </style><main><h1>✕ CỜ CARO ○</h1><div class="credit">Game tạo bởi HQC - v1.7</div><section id="setup"><div class="aiTools"><a href="/">← Chơi Online</a><strong>🤖 Chơi với máy tính</strong><button id="sound" class="secondary">🔊 Âm thanh</button></div><div class="aiSetup"><label>Luật chơi<select id="rule"><option value="caro">Caro – Chặn hai đầu</option><option value="free">Gomoku – Tự do</option></select></label><label>Độ khó<select id="level"><option value="easy">Dễ</option><option value="medium" selected>Trung bình</option><option value="hard">Khó</option></select></label></div><button id="new">Bắt đầu / Ván mới</button><div id="offlineInfo">Máy tính chạy trên thiết bị, không cần mạng.</div></section><section id="game" hidden><div id="stickyHud"><div id="ruleText"></div><div class="players"><div class="player" id="card1"><strong style="color:#2358c7">X · Bạn</strong></div><div class="player" id="card2"><strong style="color:#c52d32">O · Máy tính</strong></div></div><div id="status" role="status"></div></div><div class="zoom"><button class="secondary" id="minus">−</button><input id="zoom" type="range" min="100" max="300" step="1" value="100" aria-label="Zoom"><button class="secondary" id="plus">+</button><output id="zoomValue" for="zoom">100%</output><button class="secondary" id="fit">Vừa</button><button class="secondary" id="fullScreen">⛶ Toàn màn hình</button></div><div class="gesturehint">Chụm / mở 2 ngón để zoom · Vuốt 1 ngón để di chuyển bàn cờ</div><div class="boardwrap" id="wrap"><div id="board"></div></div><p id="result"></p><button id="again" hidden>Chơi lại</button></section></main><canvas id="fireworks" hidden></canvas><div id="victoryBanner" hidden></div><script>const N=24;function win(b,x,y,p,rule){for(const [dx,dy] of [[1,0],[0,1],[1,1],[1,-1]]){let line=[[x,y]],blocked=0;for(const s of [-1,1]){let a=x+dx*s,c=y+dy*s;while(b[c]?.[a]===p){s===-1?line.unshift([a,c]):line.push([a,c]);a+=dx*s;c+=dy*s}if(b[c]?.[a]===3-p)blocked++}if(line.length>5||line.length===5&&(rule==='free'||blocked<2))return line}return []}
 const $=id=>document.getElementById(id);let board,turn=1,starter=0,round=0,rule='caro',level='medium',winner=0,phase='idle',last=null,line=[],generation=0,computerTimer=0,sound=true,audio,cells=[];
 function unlock(){try{audio??=new(window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{})}catch{}}document.addEventListener('pointerdown',unlock);document.addEventListener('keydown',unlock);
@@ -41,20 +43,16 @@ let roots=order.slice(0,12),best=roots[0];for(let depth=1;depth<=3;depth++){let 
 function resizeBoard(){
  const wrap=$('wrap'), grid=$('board'), slider=$('zoom');
  if(!wrap.clientWidth)return;
- const desktop=window.innerWidth>=1000;
+ const desktop=window.matchMedia('(min-width:760px) and (orientation:landscape)').matches;
  if(desktop){
-   const game=$('game');
-   const header=game.querySelector('#stickyHud');
-   const tools=game.querySelector('.roomtools');
-   const ruleText=tools?$('ruleText'):null;
-   const zoomBar=game.querySelector('.zoom');
-   const emojiBar=$('emojis');
-   const mainHeader=document.querySelector('main>h1');
-   const credit=document.querySelector('.credit');
-   const height=Math.max(240,Math.floor(window.innerHeight-(mainHeader?.offsetHeight||0)-(credit?.offsetHeight||0)-(header?.offsetHeight||0)-(tools?.offsetHeight||0)-(ruleText?.offsetHeight||0)-(zoomBar?.offsetHeight||0)-(emojiBar?.offsetHeight||0)-76));
+   const game=$('game'), hud=$('stickyHud'), tools=game.querySelector('.roomtools'), rule=tools?$('ruleText'):null;
+   const zoom=game.querySelector('.zoom'), hint=game.querySelector('.gesturehint');
+   const top=(document.querySelector('main>h1')?.offsetHeight||0)+(document.querySelector('.credit')?.offsetHeight||0)+(hud?.offsetHeight||0)+(tools?.offsetHeight||0)+(rule?.offsetHeight||0)+(zoom?.offsetHeight||0)+(hint?.offsetHeight||0);
+   const height=Math.max(180,Math.floor(window.innerHeight-top-32));
    wrap.style.setProperty('--board-view',height+'px');
- }else wrap.style.removeProperty('--board-view');
- const base=desktop?Math.min(wrap.clientWidth,wrap.clientHeight):wrap.clientWidth;
+   game.style.setProperty('--board-view',height+'px');
+ }else {wrap.style.removeProperty('--board-view');$('game').style.removeProperty('--board-view');}
+ const base=desktop?Math.min(wrap.clientWidth,parseFloat(wrap.style.getPropertyValue('--board-view'))-2):wrap.clientWidth;
  const size=Math.max(1,Math.floor(base*Number(slider.value)/100));
  if(grid.style.width!==size+'px'){grid.style.width=size+'px';grid.style.setProperty('--cell',size/24+'px')}
  $('zoomValue').textContent=slider.value+'%';
